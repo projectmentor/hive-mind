@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
-"""Hive Mind MCP server — the Claude AI on-ramp.
+"""Hive Mind MCP server — the local stdio on-ramp for MCP hosts.
 
 A thin FastMCP **stdio** server that exposes the shared Hive Mind corpus to
-Claude Desktop. It shells out to the `hv` CLI (the same contract Hermes' plugin
+Claude Desktop and ChatGPT through an authenticated stdio tunnel. It shells out to the `hv` CLI (the same contract Hermes' plugin
 and the Claude Code skill use) so there is exactly one source of truth and no
 second implementation of the corpus to keep in sync.
 
 Trust boundary: stdio only. Claude Desktop (Windows) launches this via
 `wsl.exe -> bash -lc -> uv run`, so the server runs as the local user against the
-local corpus. No network is exposed; writes sync P2P through the existing
-`hive-sync` daemon. Identity on every write is `--source claude-ai`, which is what
-lets the hive tell Claude-AI's writes apart from Claude-Code's and Hermes' — the
-basis for genuine cross-agent corroboration.
+local corpus. The server opens no network listener; a tunnel has its own trust
+boundary. Writes sync through `hive-sync`. Set HIVE_MCP_SOURCE at launch to a stable
+host label (chatgpt, claude-ai, etc.); Claude Desktop keeps its legacy default.
 
 Run directly for a local smoke test:
-    uv run --with mcp python integrations/mcp/hive_mcp.py
+    uv run --with 'mcp<2' python integrations/mcp/hive_mcp.py
 """
 from __future__ import annotations
 
 import json
+import math
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -31,14 +32,17 @@ from mcp.server.fastmcp import FastMCP
 # (integrations/mcp/hive_mcp.py -> repo root -> hv).
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 HV = Path(os.environ.get("HIVE_HOME", _REPO_ROOT)) / "hv"
+SOURCE = os.environ.get("HIVE_MCP_SOURCE", "claude-ai").strip()
+if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,59}", SOURCE) or SOURCE.lower() == "manual":
+    raise ValueError("HIVE_MCP_SOURCE must be a stable non-manual agent label (1–60 characters)")
 
 # The write/read discipline. This is the SAME contract carried by the Claude Code
 # skill and the Hermes plugin — surfaced to Claude AI as server instructions so the
 # corpus stays sane no matter which agent is at the keyboard.
 INSTRUCTIONS = """\
 Hive Mind is a shared, append-only memory corpus used by multiple AI agents across
-machines, synced peer-to-peer. Your writes are tagged source=claude-ai so the hive can
-tell them apart from Claude Code's and Hermes' — that distinction is what makes
+machines, synced peer-to-peer. Your writes are tagged source={source} so the hive can
+tell them apart from other agents' — that distinction is what makes
 corroboration and provenance work.
 
 CONFIDENCE IS DERIVED, NEVER DECLARED. A fact's confidence is a projection over the
@@ -66,6 +70,8 @@ WRITE ONLY durable, checkable, reusable knowledge, and route it by what it is:
 - a CONCLUSION, analysis or plan worth finding later -> hive_remember(content,
   channel="introspect"): recorded and searchable, but it counts 0 until an observation supports it;
 - constraints/commitments, observations, new entities -> hive_remember.
+Tag time-varying operational facts volatile (optionally ttl:<n>h or ttl:<n>d).
+Never journal credentials, private keys, or tokens. Owner governance and secrets stay on the local CLI.
 Do NOT write your chain-of-thought (the corpus is permanent, syncs to every device and is searched
 on every turn) or restatements. Tags such as observation or confirmed help readers weigh a fact
 but never change how much it counts as evidence: the channel is what counts. A hypothesis goes
@@ -82,7 +88,7 @@ reconcile what it surfaces — but you remain the salience judge: audits only pr
 auto-write or auto-delete, and forgetting is the owner's call.
 """
 
-mcp = FastMCP("hive-memory", instructions=INSTRUCTIONS)
+mcp = FastMCP("hive-memory", instructions=INSTRUCTIONS.replace("{source}", SOURCE))
 
 
 # ── Shell-out helper ─────────────────────────────────────────────────────────
@@ -138,7 +144,8 @@ def hive_lookup(id: str) -> dict:
 
 
 @mcp.tool()
-def hive_search(query: str, min_confidence: float = 0.0, kind: str = "all") -> list[dict]:
+def hive_search(query: str, min_confidence: float = 0.0, kind: str = "all",
+                sort: str = "confidence", limit: int = 30) -> list[dict]:
     """Search the shared corpus. Returns facts WITH their confidence and provenance.
 
     kind: "all" (default: facts + decisions + ideas that have EARNED confidence > 0), or
@@ -155,28 +162,40 @@ def hive_search(query: str, min_confidence: float = 0.0, kind: str = "all") -> l
     every node and never change. The numeric `id` is this node's rebuild-unstable rowid; 2.0 refuses
     it as an input — never carry it across a sync or a session.
 
-    min_confidence filters out facts below the given derived confidence (0.0 = everything).
+    min_confidence is delegated to hv (effective confidence, not stored confidence).
+    sort: confidence|importance|utility|recency. Decisions always list newest first;
+    mixed kinds retain hv's grouping. limit (1–30) caps returned rows, not the CLI's
+    internal candidate selection. An empty query requires kind="decision" and limit<=10
+    (e.g. five most recent decisions). Explicit kind="idea" retains raw hypotheses.
     """
-    args = ["search", "--format", "json"]
-    if kind and kind != "all":
-        args += ["--kind", kind]
-    args += ["--", query]   # SECREV C MCP-01: a positional is never read as a flag
+    if not math.isfinite(min_confidence) or not -1 <= min_confidence <= 1:
+        raise ValueError("min_confidence must be finite and between -1 and 1")
+    if not 1 <= limit <= 30:
+        raise ValueError("limit must be between 1 and 30")
+    if not query.strip() and (kind != "decision" or limit > 10):
+        raise ValueError("empty query requires kind=decision and limit<=10")
+    args = ["search", "--format", "json", "--kind", kind, "--sort", sort,
+            "--min-confidence", str(min_confidence), "--", query if query.strip() else ""]
     out = _run_hv(args)
-    try:
-        facts = json.loads(out) if out else []
-    except json.JSONDecodeError:
-        # Defensive: if hv ever returns non-JSON, hand it back as a single note.
-        return [{"content": out, "confidence": None, "source_agent": None}]
-    if min_confidence > 0.0:
-        facts = [f for f in facts if (f.get("confidence") or 0.0) >= min_confidence]
-    return facts
+    rows = json.loads(out) if out else []
+    if not isinstance(rows, list):
+        raise RuntimeError("hv search did not return a JSON list")
+    return rows[:limit]
+
+
+@mcp.tool()
+def hive_decision_chain(id: str) -> dict:
+    """Follow a decision's supersession chain to the live decision, including link authority.
+    Evidence-only supersedes links are not in effect. Pass a stable sid or ref.
+    """
+    return json.loads(_run_hv(["search", "--chain", _ref(id), "--format", "json"]))
 
 
 @mcp.tool()
 def hive_remember(content: str, tags: str = "", epistemic_status: str = "observation",
                   outcome_of: str = "", polarity: int = 1, channel: str = "", resolves: str = "",
                   supports: str = "", contradicts: str = "", extends: str = "") -> str:
-    """Record a durable, checkable fact to the shared corpus (source=claude-ai).
+    """Record a durable, checkable fact to the shared corpus (source configured by the host).
 
     SEARCH FIRST (hive_search) — only write if it's genuinely new. Write outcomes,
     corrections, constraints, or discoveries; NOT chain-of-thought, restatements, or
@@ -213,7 +232,7 @@ def hive_remember(content: str, tags: str = "", epistemic_status: str = "observa
     tag_list = [t.strip() for t in tags.split(",") if t.strip()]
     if epistemic_status and epistemic_status not in tag_list:
         tag_list.append(epistemic_status)
-    args = ["remember", "--source", "claude-ai"]
+    args = ["remember", "--source", SOURCE]
     if tag_list:
         args += ["--tags", ",".join(tag_list)]
     if outcome_of:
@@ -238,7 +257,7 @@ def hive_decide(content: str = "", rationale: str = "", tags: str = "", informed
     """Record an architectural or process DECISION with its rationale.
 
     Use for choices that shape future work. Search first to avoid duplicating an existing
-    decision. Decisions are source-tagged (source=claude-ai, contract 1.23) like facts.
+    decision. Decisions are source-tagged (source configured by the host, contract 1.23) like facts.
     content is required unless you pass revoke.
 
     supersedes: the sid of a decision this one REPLACES. revoke: the sid of a decision that was
@@ -256,7 +275,7 @@ def hive_decide(content: str = "", rationale: str = "", tags: str = "", informed
     row after every rebuild. An unresolvable reference aborts the whole write. This is what lets the hive learn
     which knowledge turns out to matter once the decision's outcomes are recorded.
     """
-    args = ["decide", "--source", "claude-ai"]
+    args = ["decide", "--source", SOURCE]
     if rationale:
         args += ["--rationale", rationale]
     tag_list = [t.strip() for t in tags.split(",") if t.strip()]
@@ -275,7 +294,7 @@ def hive_decide(content: str = "", rationale: str = "", tags: str = "", informed
 
 
 @mcp.tool()
-def hive_propose(content: str, tags: str = "") -> str:
+def hive_propose(content: str, tags: str = "", channel: str = "") -> str:
     """Record an IDEA — a hypothesis the hive can support or contradict (contract 1.20).
 
     An idea is not a fact: it starts at confidence 0.0 and can EARN confidence only from
@@ -285,7 +304,9 @@ def hive_propose(content: str, tags: str = "") -> str:
     hypothesis, never corroboration. Use it for "perhaps X relates to Y" — things you want the
     hive to test over time, not things you observed. Search first (hive_search kind="idea").
     """
-    args = ["propose", "--source", "claude-ai"]
+    args = ["propose", "--source", SOURCE]
+    if channel:
+        args += ["--channel", channel]
     tag_list = [t.strip() for t in tags.split(",") if t.strip()]
     if tag_list:
         args += ["--tags", ",".join(tag_list)]
@@ -301,7 +322,7 @@ def hive_stats() -> str:
 
 @mcp.tool()
 def hive_retract(fact_id: str, reason: str = "") -> str:
-    """Record SOFT negative evidence against a fact (a reversible soft-forget), source=claude-ai.
+    """Record SOFT negative evidence against a fact (a reversible soft-forget), source configured by the host.
 
     fact_id: the fact's `sid` from hive_search (`h:…`, stable on every node) — or its `ref`
     (`node_id:seq`). A bare numeric id is refused (2.0): it is this node's rowid, reassigned on
@@ -317,7 +338,7 @@ def hive_retract(fact_id: str, reason: str = "") -> str:
     the old fact in one step. A prose "resolves <sid>" in the correction's text only gets flagged
     later by the audit; it does not retract anything.
     """
-    args = ["retract", "--source", "claude-ai"]
+    args = ["retract", "--source", SOURCE]
     if reason:
         args += ["--reason", reason]
     args += ["--", str(fact_id).strip()]   # SECREV C MCP-01: a positional is never read as a flag
@@ -326,7 +347,8 @@ def hive_retract(fact_id: str, reason: str = "") -> str:
 
 @mcp.tool()
 def hive_entity(action: str, name: str = "", type: str = "", attr: str = "",
-                fact_id: str | None = None, confidence: float | None = None, entity: str = "") -> str:
+                fact_id: str | None = None, confidence: float | None = None, entity: str = "",
+                new: bool = False, no_joins: bool = False, to: str = "", to_entity: str = "") -> str:
     """Manage entities (people, projects, concepts) and link facts to them.
 
     action:
@@ -339,8 +361,15 @@ def hive_entity(action: str, name: str = "", type: str = "", attr: str = "",
     Two entities may share a name. When "add", "show" or "link" finds a name that more than one entity
     holds it fails and lists their ids: pass the one you mean as `entity` (its `h:…` id or `node_id:seq`).
 
+    - "join"/"unjoin" — join a module entity to a core entity, or withdraw this device's
+      own join. Pass name/entity and to/to_entity. Owner withdrawals are CLI-only.
+    new: with add, create a distinct entity even when its name is already used.
+    no_joins: with show, hide joined module entities.
+
     Entities are the corpus's nouns; linking facts to them makes recall by subject reliable.
     """
+    if action not in {"list", "show", "add", "link", "join", "unjoin"}:
+        raise ValueError("unsupported entity action")
     args = ["entity", action]
     if name:
         args += ["--name", name]
@@ -354,8 +383,16 @@ def hive_entity(action: str, name: str = "", type: str = "", attr: str = "",
         args += ["--fact-id", str(fact_id).strip()]
     if confidence is not None:
         args += ["--confidence", str(confidence)]
-    if action == "link":
-        args += ["--source", "claude-ai"]          # contract 1.23: the link is this server's, not a person's
+    if new:
+        args += ["--new"]
+    if no_joins:
+        args += ["--no-joins"]
+    if to:
+        args += ["--to", to]
+    if to_entity:
+        args += ["--to-entity", _ref(to_entity)]
+    if action in {"add", "link", "join", "unjoin"}:
+        args += ["--source", SOURCE]          # contract 1.23: the link is this server's, not a person's
     return _run_hv(args)
 
 
@@ -418,7 +455,7 @@ def hive_telemetry_report(view: str = "report", since: str = "") -> str:
     Returns the pointer. Run `hwatch telemetry report|list` on the device (the arguments here are ignored).
     """
     return ("hv telemetry: removed in 4.0; session telemetry is the hwatch module: run `hwatch telemetry report` "
-            "or `hwatch telemetry list` (`hive-mind module install hwatch` to add it)")
+            "or `hwatch telemetry list` (`hive-mind module add` to add it)")
 
 
 @mcp.tool()
@@ -448,7 +485,7 @@ def hive_nudge(event: str, session_id: str = "", cwd: str = "", text: str = "") 
 
     Returns hv's hint, or "" when there is nothing to surface.
     """
-    args = ["nudge", "--event", event, "--agent", "claude-ai"]
+    args = ["nudge", "--event", event, "--agent", SOURCE]
     if session_id:
         args += ["--session", session_id]
     if cwd:
@@ -483,7 +520,7 @@ def hive_telemetry(event: str, session_id: str = "", cwd: str = "") -> str:
     event="start" at the beginning, event="end" when wrapping up. Pull-only caveat: an MCP host
     cannot guarantee the end call fires, so event="end" is best-effort.
     """
-    args = ["--event", event, "--agent", "claude-ai"]
+    args = ["--event", event, "--agent", SOURCE, "--identity", SOURCE]
     if session_id:
         args += ["--session", session_id]
     if cwd:

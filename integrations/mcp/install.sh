@@ -26,7 +26,7 @@ step() { echo -e "\n${CYN}──── $* ${RST}"; }
 
 SERVER="$HOME/projects/hive-mind/integrations/mcp/hive_mcp.py"
 # The command Claude Desktop runs. ~ expands inside the WSL login shell.
-BRIDGE_CMD="uv run --with mcp python ~/projects/hive-mind/integrations/mcp/hive_mcp.py"
+BRIDGE_CMD="uv run --with 'mcp<2' python ~/projects/hive-mind/integrations/mcp/hive_mcp.py"
 
 echo -e "${BLD}Hive Mind MCP — Claude Desktop on-ramp${RST}"
 
@@ -39,7 +39,7 @@ fi
 ok "uv: $(command -v uv)"
 [ -f "$SERVER" ] || { err "server not found at $SERVER"; exit 1; }
 info "warming the mcp SDK (uv caches it)…"
-uv run --with mcp python -c "import mcp" >/dev/null 2>&1 && ok "mcp SDK ready" \
+uv run --with 'mcp<2' python -c "from mcp.server.fastmcp import FastMCP" >/dev/null 2>&1 && ok "mcp SDK ready" \
   || { err "failed to import mcp under uv"; exit 1; }
 
 # ── 2. Smoke-test the server over stdio ──────────────────────────────────────
@@ -92,7 +92,7 @@ SNIPPET=$(cat <<'JSON'
   "mcpServers": {
     "hive-memory": {
       "command": "wsl.exe",
-      "args": ["-e", "bash", "-lc", "uv run --with mcp python ~/projects/hive-mind/integrations/mcp/hive_mcp.py"]
+      "args": ["-e", "bash", "-lc", "uv run --with 'mcp<2' python ~/projects/hive-mind/integrations/mcp/hive_mcp.py"]
     }
   }
 }
@@ -114,7 +114,7 @@ import json, sys, os
 path = sys.argv[1]
 entry = {"command": "wsl.exe",
          "args": ["-e", "bash", "-lc",
-                  "uv run --with mcp python ~/projects/hive-mind/integrations/mcp/hive_mcp.py"]}
+                  "uv run --with 'mcp<2' python ~/projects/hive-mind/integrations/mcp/hive_mcp.py"]}
 cfg = {}
 if os.path.exists(path):
     try:

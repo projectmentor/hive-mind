@@ -14,7 +14,7 @@ Now imagine a team of agents that **actually accumulate knowledge**. One records
 
 HiveMind is the memory infrastructure for that team. Every device keeps its own copy of the hive. Agents can search and contribute to it locally, and the devices exchange missing records over your private network. No central memory server or hosted vector database is required.
 
-**Free, open source (AGPL-3.0), and self-hosted.** HiveMind is alpha software; the agent contract is currently 4.2.
+**Free, open source (AGPL-3.0), and self-hosted.** HiveMind is alpha software. Current agent contract: **4.2**.
 
 ## Get started
 

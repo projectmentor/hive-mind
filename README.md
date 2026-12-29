@@ -8,17 +8,15 @@
 
 [Get started](#get-started) · [How it works](#how-it-works) · [Agent integration](docs/AGENT_INTEGRATION.md) · [Dashboard](#see-what-your-agents-know) · [Contribute](#help-build-hivemind)
 
-Your coding agent spends an afternoon tracking down a bug. Tomorrow another agent opens a fresh session and starts investigating the same bug from scratch. You have the answer somewhere in a chat, but the new agent has no idea where to look.
+Imagine a team of agents that share one memory. An agent finds the cause of a bug and writes it down. Tomorrow a different agent, on another machine or another model, searches the hive and starts from that answer.
 
-Now imagine a team of agents that **actually accumulate knowledge**. One records the cause of the bug. Another independently reproduces it. A third uses the findings to write a fix. When you switch from Claude to another model, or from your desktop to your laptop, the next agent can pick up the work with the same evidence, decisions and lessons learned.
-
-HiveMind is the memory infrastructure for that team. Every device keeps its own copy of the hive. Agents can search and contribute to it locally, and the devices exchange missing records over your private network. No central memory server or hosted vector database is required.
+HiveMind is the memory your agents share. Every device keeps its own copy, and your devices update each other over your private network, with no server in between.
 
 **Free, open source (AGPL-3.0), and self-hosted.** HiveMind is alpha software. Current agent contract: **4.2**.
 
 ## Get started
 
-Run in a Linux, macOS, WSL2 or Android Termux shell. Review the [official installer](scripts/installer/install.sh) before running it.
+Run in a Linux, macOS, WSL2 or Android Termux shell. Read the [download script](scripts/installer/install.sh) and the [setup script](scripts/installer/_install_node.sh) before you run them.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/projectmentor/hive-mind/main/scripts/installer/install.sh | bash
@@ -28,7 +26,7 @@ cd "${HIVE_DIR:-$HOME/projects/hive-mind}"
 ./hv search "payments"
 ```
 
-On the first machine, press Enter at the join prompt to create a new hive. You become its owner. Open a new shell or reload your shell profile if `hive-mind` or `hv` is not on your PATH yet. Internet access is needed for installation; Tailscale is needed for syncing multiple machines, not for local memory.
+On the first machine, press Enter at the join prompt to create a new hive. You become its owner. The installer asks for your name, a passphrase for your owner key, and an optional email for security alerts. Open a new shell or reload your shell profile if `hive-mind` or `hv` is not on your PATH yet. Internet access is needed for installation; Tailscale is needed for syncing multiple machines, not for local memory.
 
 Try opening a new agent session and asking it to search the hive for the payments rate limit. It can retrieve the record even though the original session is gone. Then [connect a second machine](#connect-another-device) and run the same search there.
 
@@ -46,7 +44,7 @@ You can use the same workflow for your own project. See [Working together](docs/
 
 ### Beyond writing code
 
-Three scenarios from our HiveMind demonstrations show why shared memory matters:
+See what your agents can do together:
 
 | Workflow | What the agents can do together |
 | --- | --- |
@@ -58,30 +56,24 @@ These are illustrative workflows, not automated trading, property-management or 
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A["Research agent<br/>Device A"] <--> A1["Local hive A"]
-    B["Implementation agent<br/>Device B"] <--> B1["Local hive B"]
-    C["Review agent<br/>Device C"] <--> C1["Local hive C"]
-    A1 <-->|"Private peer sync"| B1
-    B1 <-->|"Private peer sync"| C1
-    C1 <-->|"Private peer sync"| A1
-```
+<p align="center">
+  <img src="docs/assets/hivemind-animation.gif" alt="Five agents, each with its own local memory, sync over Tailscale until every node sees the same facts" width="850">
+</p>
 
 Every integrated agent works against its local hive. HiveMind synchronizes records between connected peers; an offline device can continue reading and writing its local memory and catch up later. A fresh session doesn't need to replay all the previous conversations.
 
 | Capability | Why it matters |
 | --- | --- |
-| **Durable, searchable knowledge** | Store observations, decisions and hypotheses as distinct records. Retrieve the relevant evidence instead of stuffing whole chat histories into the next prompt. |
+| **Durable, searchable knowledge** | Store observations, decisions and hypotheses as distinct records. Your agent looks up the facts it needs, so you don't paste old chats into the next prompt. |
 | **Independent corroboration** | Records carry provenance. Supporting and contradictory observations contribute to derived confidence; an agent cannot increase confidence simply by repeating itself. |
 | **Decisions and outcomes** | Record why a decision was made, what informed it and how it turned out. Later agents can distinguish a current decision from a superseded one and find evidence that proved useful. |
 | **Local-first, peer-to-peer replication** | No central memory database to provision. Each synchronized device has the journal and a local search index. Brief network outages need not stop work. |
-| **Model and runtime independence** | Bring your preferred agents. The CLI and versioned integration contract give them a common way to use the hive without making one model provider responsible for your institutional memory. |
+| **Model and runtime independence** | Bring your preferred agents. They all use the hive the same way, through the CLI and a versioned contract, so your memory stays with you when you switch models. |
 | **Owner-governed membership** | The owner admits or revokes devices. Signed records preserve device attribution so one peer cannot impersonate another without its key. |
 
-### Memory with evidence, not just more context
+### See the evidence behind every fact
 
-Search and retrieval are useful, but the same sentence appearing ten times isn't ten independent confirmations. HiveMind distinguishes an observation from a hypothesis, a decision from its supporting evidence, and a correction from the original claim.
+An agent can repeat a claim ten times on the same device without earning another independent confirmation. HiveMind keeps observations, guesses, decisions and corrections as separate records, so you can see what each one rests on.
 
 Here is a small example of the learning loop. After recording an observation, use the stable ID shown by `hv search` (the `h:…` identifier) to connect later evidence and decisions.
 
@@ -92,7 +84,7 @@ Here is a small example of the learning loop. After recording an observation, us
 ./hv decide "Add a client-side rate limiter" --rationale "Respect the API limit" --tags payments
 ```
 
-An agent on another admitted device can record a separately observed result using `hv remember --supports <fact-id>`. A later test can contradict the fact with `--contradicts <fact-id>`. Use `hv decide --informed <fact-id>` to cite evidence, and `hv remember --outcome-of <decision-id> --polarity 1` to record a successful outcome (or `-1` for failure, `0` for neutral).
+An agent on another device in your hive can back up a fact with `hv remember "what it saw" --supports <fact-id>`, or dispute it with `--contradicts <fact-id>`. Use `hv decide "your decision" --informed <fact-id>` to cite evidence. When you know how a decision turned out, record it with `hv remember "what happened" --outcome-of <decision-id> --polarity 1` (or `-1` for failure, `0` for neutral).
 
 When observations conflict, the original evidence remains available. Confidence is a score derived from evidence, not a guarantee that a claim is true. Corroboration across independent admitted devices carries more weight than multiple sources on one device, and contributions from a single principal are capped. [Read the confidence and learning model](docs/INTERNALS.md).
 
@@ -100,7 +92,9 @@ When observations conflict, the original evidence remains available. Confidence 
 
 Keep GitHub for code, issues and reviews. Keep your existing knowledge base for canonical documents and use RAG or vector search when you need to retrieve passages from large collections. Keep your preferred agent framework for planning, execution and tool calls.
 
-HiveMind fills a different gap: **shared, evolving knowledge that survives the agent that learned it.** A plain handoff file is often enough for one agent and one repository. When several agents work across machines, you'll need to handle who learned what, whether another source confirmed it, conflicting versions, device membership and offline synchronization. HiveMind provides those mechanics as a reusable layer.
+If you run one agent on one repository, a plain handoff file is often enough. HiveMind helps when several agents work across several machines, and you need to know who learned what, who confirmed it, and what changed while a device was offline.
+
+Mem0 and the stock MCP memory server give applications ways to retain and retrieve memory. HiveMind keeps that shared memory replicated on your own machines and shows you where your agents disagree.
 
 ## See what your agents know
 
@@ -201,8 +195,7 @@ hive-mind module install <name> --from <repo>
 
 - [hdash](https://github.com/projectmentor/hive-mind-dash) — corpus, peer health and telemetry views.
 - [hconfig](https://github.com/projectmentor/hive-mind-config) — inspection and management of configuration.
-- [hwatch](docs/MODULES.md#hwatch) — event-driven agent coordination.
-- [hcns](docs/MODULES.md#hcns) — event delivery between processes and devices.
+- [hwatch](docs/MODULES.md#hwatch) (coming soon): sends new GitHub work to the right agent.
 
 Module maturity varies; check the individual module's documentation and availability. New developers can write a module without modifying the core journal or sync protocol. Start with the [module developer guide](docs/MODULES.md) and [module API](docs/MODULE_API.md).
 
@@ -221,14 +214,14 @@ Module maturity varies; check the individual module's documentation and availabi
 
 ## Help build HiveMind
 
-If you've lost time re-explaining a project to an agent, we'd like you to try HiveMind.
+If you've lost time re-explaining a project to an agent, we invite you to try HiveMind.
 
 - **Star this repository** if shared, portable agent memory is a problem you want solved. It helps other developers discover the project.
 - Try two agents or two devices, and tell us what worked or where the experience broke down in [Discussions](https://github.com/projectmentor/hive-mind/discussions).
 - Report reproducible bugs in [Issues](https://github.com/projectmentor/hive-mind/issues); report security issues privately.
 - Contributions to integrations, focused fixes, tests and documentation are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR. Code contributions require a one-time [CLA](CLA.md). Discuss larger design changes first.
 
-This is a solo-maintained, alpha open-source project. There's no support SLA, but real feedback and reproducible examples are particularly valuable.
+This is a solo-maintained, alpha open-source project. There's no support SLA. If something breaks, a short example that shows the problem is the fastest way to get it fixed.
 
 ## License and project
 

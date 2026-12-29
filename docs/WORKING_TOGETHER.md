@@ -21,7 +21,7 @@ Use two independent checkers for higher-risk changes if resources permit. The im
 
 ## Establish a shared working agreement
 
-Give every agent the project scope, the repository, its role and the [agent integration spec](AGENT_INTEGRATION.md). The following prompts can be adapted to your own agents:
+Give every agent the project scope, the repository, its role and the [agent integration spec](AGENT_INTEGRATION.md). The integration spec defines a versioned set of agent behaviors. Today that set is number 4.2. The following prompts can be adapted to your own agents:
 
 **Planner**
 

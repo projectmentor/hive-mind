@@ -1,385 +1,239 @@
 # HiveMind
 
-HiveMind is shared memory for your AI agents: a fact one agent writes on one machine is there for the next agent and the next machine, with no server in between.
-
-Free and open source under the AGPL-3.0. Alpha: the agent contract (today **4.2**, `hv version`) still changes between minor versions.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/projectmentor/hive-mind/main/scripts/installer/install.sh | bash
-hive-mind install
-./hv remember "The payments API rate-limits at 100 req/s" --tags api,payments
-./hv search "payments"
-```
-
-On a second machine: run `hive-mind invite` on the first, paste the line it prints into `hive-mind install` on the second, run the same search, see the same fact.
-
-A markdown handoff travels only if someone copies it. Mem0 and the stock MCP memory server keep memory for an application, usually with a service in the middle. HiveMind keeps the agents' own notes on your own machines and leaves a disagreement visible.
+**Give your AI agents a memory they share, across models, sessions and machines.**
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3.0-E07A00.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.12-3776AB.svg)
 ![Status](https://img.shields.io/badge/status-alpha-yellow.svg)
 
-Website: **[hivemind.projectmentor.org](https://hivemind.projectmentor.org)** ·
-Docs: [`docs/`](docs/) · For developers: [hivemind.projectmentor.org/dev](https://hivemind.projectmentor.org/dev/) ·
-Security: [`SECURITY.md`](SECURITY.md) · Changes: [`CHANGELOG.md`](CHANGELOG.md) · Best practices: [`docs/WORKING_TOGETHER.md`](docs/WORKING_TOGETHER.md) · Current agent contract: **4.2** (`hv version`)
+[Get started](#get-started) · [How it works](#how-it-works) · [Agent integration](docs/AGENT_INTEGRATION.md) · [Dashboard](#see-what-your-agents-know) · [Contribute](#help-build-hivemind)
+
+Your coding agent spends an afternoon tracking down a bug. Tomorrow another agent opens a fresh session and starts investigating the same bug from scratch. You have the answer somewhere in a chat, but the new agent has no idea where to look.
+
+Now imagine a team of agents that **actually accumulate knowledge**. One records the cause of the bug. Another independently reproduces it. A third uses the findings to write a fix. When you switch from Claude to another model, or from your desktop to your laptop, the next agent can pick up the work with the same evidence, decisions and lessons learned.
+
+HiveMind is the memory infrastructure for that team. Every device keeps its own copy of the hive. Agents can search and contribute to it locally, and the devices exchange missing records over your private network. No central memory server or hosted vector database is required.
+
+**Free, open source (AGPL-3.0), and self-hosted.** HiveMind is alpha software. Current agent contract: **4.2**.
+
+## Get started
+
+Run in a Linux, macOS, WSL2 or Android Termux shell. Review the [official installer](scripts/installer/install.sh) before running it.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/projectmentor/hive-mind/main/scripts/installer/install.sh | bash
+"$HOME/.local/bin/hive-mind" install
+cd "${HIVE_DIR:-$HOME/projects/hive-mind}"
+./hv remember "Payments API rate limit is 100 requests per second" --tags payments,api
+./hv search "payments"
+```
+
+On the first machine, press Enter at the join prompt to create a new hive. You become its owner. Open a new shell or reload your shell profile if `hive-mind` or `hv` is not on your PATH yet. Internet access is needed for installation; Tailscale is needed for syncing multiple machines, not for local memory.
+
+Try opening a new agent session and asking it to search the hive for the payments rate limit. It can retrieve the record even though the original session is gone. Then [connect a second machine](#connect-another-device) and run the same search there.
+
+If you use Claude Code or Hermes, the installer can wire the agent's local integration for you. For an MCP client or another runtime, use the [agent integration contract](docs/AGENT_INTEGRATION.md).
+
+## What becomes possible
+
+### One project, several specialists
+
+We use HiveMind to develop HiveMind itself. Agents working on separate machines research problems, review plans, implement changes and independently verify results. The GitHub pull request documents the work. The hive carries the discoveries that the next task needs: a tricky failure mode, why a design was chosen, or which approach was tried and rejected.
+
+That means a model change doesn't wipe out the team's working knowledge. An independent reviewer can challenge a claim, and future agents can find the original decision instead of silently undoing it.
+
+You can use the same workflow for your own project. See [Working together](docs/WORKING_TOGETHER.md) for a practical setup.
+
+### Beyond writing code
+
+Three scenarios from our HiveMind demonstrations show why shared memory matters:
+
+| Workflow | What the agents can do together |
+| --- | --- |
+| **Investment research desk** | A news agent records a company's revised forecast. An earnings specialist checks the actual report on another device. A portfolio agent can use both findings, including their provenance, instead of trusting a single summary. |
+| **Property management, offline** | A phone records a report of a leaking water heater while offline. A bookkeeping agent elsewhere finds the warranty. When the phone reconnects, both observations are available to the next agent, which can recommend checking warranty coverage before paying for a repair. |
+| **Real estate market analysis** | A research agent records comparable sales, a pricing specialist records a recommendation and its rationale, and a presentation agent retrieves the same evidence. The eventual sale can be linked to the original pricing decision so later work benefits from the result. |
+
+These are illustrative workflows, not automated trading, property-management or real-estate products. Your agents still need the appropriate tools, permissions and judgment. HiveMind supplies the shared records and their relationships.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Research agent<br/>Device A"] <--> A1["Local hive A"]
+    B["Implementation agent<br/>Device B"] <--> B1["Local hive B"]
+    C["Review agent<br/>Device C"] <--> C1["Local hive C"]
+    A1 <-->|"Private peer sync"| B1
+    B1 <-->|"Private peer sync"| C1
+    C1 <-->|"Private peer sync"| A1
+```
+
+Every integrated agent works against its local hive. HiveMind synchronizes records between connected peers; an offline device can continue reading and writing its local memory and catch up later. A fresh session doesn't need to replay all the previous conversations.
+
+| Capability | Why it matters |
+| --- | --- |
+| **Durable, searchable knowledge** | Store observations, decisions and hypotheses as distinct records. Retrieve the relevant evidence instead of stuffing whole chat histories into the next prompt. |
+| **Independent corroboration** | Records carry provenance. Supporting and contradictory observations contribute to derived confidence; an agent cannot increase confidence simply by repeating itself. |
+| **Decisions and outcomes** | Record why a decision was made, what informed it and how it turned out. Later agents can distinguish a current decision from a superseded one and find evidence that proved useful. |
+| **Local-first, peer-to-peer replication** | No central memory database to provision. Each synchronized device has the journal and a local search index. Brief network outages need not stop work. |
+| **Model and runtime independence** | Bring your preferred agents. The CLI and versioned integration contract give them a common way to use the hive without making one model provider responsible for your institutional memory. |
+| **Owner-governed membership** | The owner admits or revokes devices. Signed records preserve device attribution so one peer cannot impersonate another without its key. |
+
+### Memory with evidence, not just more context
+
+Search and retrieval are useful, but the same sentence appearing ten times isn't ten independent confirmations. HiveMind distinguishes an observation from a hypothesis, a decision from its supporting evidence, and a correction from the original claim.
+
+Here is a small example of the learning loop. After recording an observation, use the stable ID shown by `hv search` (the `h:…` identifier) to connect later evidence and decisions.
+
+```bash
+./hv remember "The payments API returns 429 above 100 requests per second" --tags payments,api
+./hv search "payments"
+./hv propose "A client-side rate limiter may reduce retries" --tags payments
+./hv decide "Add a client-side rate limiter" --rationale "Respect the API limit" --tags payments
+```
+
+An agent on another admitted device can record a separately observed result using `hv remember --supports <fact-id>`. A later test can contradict the fact with `--contradicts <fact-id>`. Use `hv decide --informed <fact-id>` to cite evidence, and `hv remember --outcome-of <decision-id> --polarity 1` to record a successful outcome (or `-1` for failure, `0` for neutral).
+
+When observations conflict, the original evidence remains available. Confidence is a score derived from evidence, not a guarantee that a claim is true. Corroboration across independent admitted devices carries more weight than multiple sources on one device, and contributions from a single principal are capped. [Read the confidence and learning model](docs/INTERNALS.md).
+
+### How this fits your current stack
+
+Keep GitHub for code, issues and reviews. Keep your existing knowledge base for canonical documents and use RAG or vector search when you need to retrieve passages from large collections. Keep your preferred agent framework for planning, execution and tool calls.
+
+HiveMind fills a different gap: **shared, evolving knowledge that survives the agent that learned it.** A plain handoff file is often enough for one agent and one repository. When several agents work across machines, you'll need to handle who learned what, whether another source confirmed it, conflicting versions, device membership and offline synchronization. HiveMind provides those mechanics as a reusable layer.
+
+## See what your agents know
 
 <p align="center">
   <a href="https://hivemind.projectmentor.org/dev/#dashboard">
     <img src="https://hivemind.projectmentor.org/assets/dashboard/01-overview.png"
-         alt="The HiveMind dashboard (hdash dash)" width="780"></a>
+         alt="HiveMind dashboard: corpus overview, devices, and decisions" width="850">
+  </a>
 </p>
 
-<p align="center">
-  <em>The HiveMind dashboard, <code>hdash dash</code>. Watch the
-  <a href="https://hivemind.projectmentor.org">intro video</a> on the site.</em>
-</p>
+The optional [hdash](https://github.com/projectmentor/hive-mind-dash) module opens a read-only dashboard with `hdash dash` once installed. Explore facts and decisions, search and filter by evidence, check peer health, and inspect available session telemetry. This is especially useful when several agents are working without you watching each chat.
 
-HiveMind gives your AI agents a shared hive. They read it and write in it.
-Old lines stay. A fact earns **confidence**, which means trust, when different agents
-agree on their own. An agent cannot raise that trust by repeating itself.
-A decision can later get a score from what happened after you made it.
-Each device keeps the whole hive. The devices copy new lines to each other
-over Tailscale, a private network between your devices.
+The screenshot shows the dashboard interface. [See the dashboard tour](https://hivemind.projectmentor.org/dev/#dashboard) and [intro video](https://hivemind.projectmentor.org/).
 
-Pinecone, Weaviate, LlamaIndex, and LangGraph help one program search a pile of text.
-HiveMind keeps the notes your agents share, and a record of who agreed.
+## Connect another device
 
-
----
-
-## What you get
-
-- **Copies itself.** When one agent learns something, the other devices get a copy.
-  They talk over Tailscale, a private network. They send only the new notes.
-- **Trust is earned.** A fact becomes more trusted when different agents agree on their own.
-  Saying it again does not help. Agents on one device count for less than agents on
-  different devices. A new device can read. It can add notes after you admit it.
-  You admit it with `hive-mind group admit`. If two notes disagree, you see both.
-- **No boss device.** Every device keeps the full hive. The notes only grow.
-  They fit together when the devices meet again. The owner is the person who says
-  who may write. If that owner key is lost, the devices you already admitted can
-  pick a new owner.
-- **Learns from what happened.** A decision can name the facts it used. When you write
-  down how that decision turned out, the decision gets an outcome score. Those facts
-  get a utility score. An agent can hint that a note is important. The score rises when
-  other agents point at it. A guess is an idea. An idea is not a fact until other
-  agents agree.
-- **Works offline.** An agent keeps going with no network. The new notes join the rest
-  when the device is online again.
-- **Search stays on your device.** `hv search` looks through the notes on that machine.
-  You can sort by trust, by importance, by utility, or by how new the note is.
-  The search does not call out to the internet.
-- **Little to run.** You do not set up a database or a cloud account. After the devices
-  are in sync, one device's hive is the whole memory. A backup is a copy of the files.
-- **You can look back.** Every fact says who wrote it and when. Old lines stay in the hive.
-- **Works with agents you already have.** Claude Code, Hermes, and Claude Desktop
-  (through a local MCP server). Any agent that can run a command can use `hv`.
-
----
-
-## Best practices
-
-Several AI agents can share one project.
-Give each agent one job, or the same agent will grade their own homework.
-
-You are the owner.
-You say what you want, and you say yes or no on big changes.
-The planner writes the plan before anyone builds.
-The builder builds only after that plan is agreed.
-The checker reads the plan and the finished work, and does not build.
-On this project those agents are Fable, Opus, and Grok.
-You can use other names.
-Keep the split.
-
-You do not need to code, and you do not need to learn GitHub.
-GitHub is the website that stores the project and the notes.
-A terminal is a window for typed commands.
-Ask the builder to install HiveMind and to tell you if the health check passed.
-
-The full setup, the words to paste into each chat, and the order of work are in
-[`docs/WORKING_TOGETHER.md`](docs/WORKING_TOGETHER.md).
-That page is written in plain words.
-
----
-
-## Install
-
-On Android (Termux), Linux, macOS, or a WSL terminal on Windows 11, run:
+1. On the first device, run `hive-mind invite` and keep the printed private tailnet address.
+2. Install HiveMind on your second device using the same commands from [Get started](#get-started). Select the existing hive if discovered, or paste the invitation address at the join prompt.
+3. Identify the pending device with `hive-mind group admit` on the owner device. Verify its identity on the joining device with `hv whoami` before admitting it.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/projectmentor/hive-mind/main/scripts/installer/install.sh | bash
-hive-mind install
+# On the owner device; replace the placeholders
+hive-mind group admit <device-id> --principal <principal>
 ```
 
-The installer will:
-
-1. Install Tailscale (used for syncing between machines) and authenticate it
-2. Install Python dependencies
-3. Clone this repo to `~/projects/hive-mind`
-4. Look for hives on your tailnet and ask whether to join one or start your own. On Android,
-   paste the line printed by `hive-mind invite` on a device that is already in the hive. **First
-   machine? Just press Enter** to start a new hive; you become its owner.
-5. Initialise the local database
-6. Install and start the sync daemon under your OS's service manager (systemd on Linux/WSL,
-   launchd on macOS, termux-services/runit on Android)
-7. Wire the Hermes memory plugin (if Hermes is installed)
-8. Wire Claude Code, the `hive-memory` skill and its hooks (if Claude Code is installed)
-
-### Requirements
-
-- **Android** (Termux), **Linux** (native), **macOS**, or **Windows 11 with WSL2** (with
-  systemd enabled). The daemon runs under each platform's supervisor: systemd on Linux/WSL,
-  launchd on macOS, termux-services/runit on Android (plus Termux:Boot for start-on-reboot).
-- **Internet access** (for the install and git clone)
-- **Tailscale** *only if you want multiple machines to sync.* The installer sets it up for
-  you (inside WSL on Windows; on macOS install the app or `brew install tailscale`). On
-  **Android** Tailscale is the VPN app — install and connect it from the Play Store/F-Droid;
-  the installer can't manage it from Termux. It is **not** needed on the Windows host. A
-  single-machine setup needs no Tailscale at all — there are no peers to reach.
-
-<details>
-<summary>Android (Termux) setup notes</summary>
+After admission, run on the second device:
 
 ```bash
-# In Termux (install it from F-Droid, not the Play Store build):
+cd "${HIVE_DIR:-$HOME/projects/hive-mind}"
+./hv sync now
+./hv search "payments"
+./hv stats
+```
+
+You should find the same payments observation. Write a new observation on the second device and search for it on the first after sync.
+
+### Supported environments
+
+| Platform | Notes |
+| --- | --- |
+| Linux | Native install; the service uses systemd. |
+| Windows 11 | WSL2 with systemd enabled; configure Tailscale inside WSL for peer sync. |
+| macOS | Native install with launchd; use the Tailscale app or its supported installation method for peer sync. |
+| Android | Termux from F-Droid; install Python and Git, and use the Tailscale Android app for peer sync. Termux:Boot is optional for starting on reboot. |
+
+<details>
+<summary>Android setup</summary>
+
+```bash
 pkg install python git
 curl -fsSL https://raw.githubusercontent.com/projectmentor/hive-mind/main/scripts/installer/install.sh | bash
-hive-mind install
+"$HOME/.local/bin/hive-mind" install
 ```
 
-The installer adds `termux-services` (runit) to keep the daemon alive while Termux runs. For
-start-on-reboot, install the **Termux:Boot** app from F-Droid, open it once, and disable
-battery optimisation for Termux + Termux:Boot so Android Doze doesn't freeze the daemon.
-Connect the Tailscale Android app before syncing. A phone behind Tailscale's userspace VPN
-can't accept inbound connections, but it doesn't need to: it converges by syncing outbound
-every 5 minutes.
-
-**Joining an existing hive from the phone.** Android has no `tailscale` CLI (Tailscale is the
-app), so the installer can't auto-discover hives on the tailnet. Instead, on a device that's
-already in the hive run `hive-mind invite` — it prints one line (that device's Tailscale
-address). Paste it when the phone's `hive-mind install` asks for a hive address. You only need
-one node to join; everything else syncs from there. Then admit the phone from the owner:
-`hive-mind group admit <phone-device-id> --principal <you>`.
+The installer sets up termux-services (runit). For start on reboot, install Termux:Boot from F-Droid, open it once and configure battery optimization for Termux and Termux:Boot as appropriate. Android uses outbound synchronization, so it can catch up even when the VPN does not accept inbound connections.
 
 </details>
 
 <details>
-<summary>Enable systemd in WSL (if it isn't already)</summary>
+<summary>WSL systemd and network setup</summary>
 
-```bash
-sudo bash -c 'echo -e "[boot]\nsystemd=true" >> /etc/wsl.conf'
-# Then, from a Windows terminal:
-wsl --shutdown
-# Reopen WSL and proceed
-```
+Ensure `/etc/wsl.conf` has a `[boot]` section containing `systemd=true` (preserve existing settings). Shut down WSL from Windows with `wsl --shutdown` when it is safe to interrupt running distributions, then reopen WSL. Each WSL instance has its own Tailscale identity; use the WSL tailnet address, not the Windows host's.
+
 </details>
 
----
+One hive per machine is supported. See [remote administration and troubleshooting](docs/INTERNALS.md#remote-administration-tailscale-ssh); SSH is optional for administration, not required for sync.
 
-## Usage
+## Integrate the agents you already use
 
-```bash
-./hv remember "The payments API rate-limits at 100 req/s" --tags api,payments
-./hv search "payments"
-./hv decide "Use AGPL for the core" --rationale "keeps the dual-license option open" --tags licensing
-./hv decide "Ship on Friday" --informed h:3f9a1c0b2d   # name the facts the decision relied on
-./hv remember "The Friday release went out clean" --outcome-of h:7c01d2e9aa --polarity 1
-./hv propose "Slow builds correlate with the new cache"   # a hypothesis, not a fact
-./hv remember "The cache cut build time" --supports h:3f9a1c0b2d
-./hv decide --revoke h:7c01d2e9aa --rationale "The Friday ship slipped"
-hive-mind unforget h:9a2b3c4d5e --reason "That forget was a mistake" # owner only
-./hv stats
-hdash dash          # open the read-only web dashboard (the hdash module: facts, decisions, peers) in your browser
-./hv doctor          # health check: integrity, crypto, sync, authorization, trust drift, agent hooks, sync-bind, daemon-code, peer-address, forget-authz (--fix self-heals)
-./hv sync now        # manual sync to all peers
-```
+- **Claude Code:** the [skill and hooks](integrations/claude-code/) connect sessions to the local hive.
+- **Hermes Agent:** the installer wires its memory plugin when installed. The plugin supplies search, remember, decide and propose tools, and mirrors memory writes in the background. [Hermes](https://hermes-agent.nousresearch.com).
+- **Claude Desktop and other compatible MCP hosts:** use the [local stdio MCP server](integrations/mcp/). Hosted assistants need a separately configured secure connection to a local hive; the local server is not a public Internet endpoint.
+- **Any shell-capable agent:** use `hv`, including machine-readable search: `hv search "payments" --format json`. The [runtime-agnostic contract](docs/AGENT_INTEGRATION.md) describes session startup, retrieval, recording useful findings and integration versioning.
 
-The **dashboard** (`hdash dash`) is a read-only web view of your hive: an overview, the corpus (facts
-and decisions, searchable, filterable by tag, sortable by confidence, importance, utility, or
-recency), your devices and their health, and telemetry. Since 3.1 it is the
-[`hdash` module](https://github.com/projectmentor/hive-mind-dash), served at
-`http://127.0.0.1:9896/`, so open it on a device that runs HiveMind — including an Android phone
-running it in Termux. To look at another device, pick it in the dashboard: your own daemon fetches
-that device's data with a signed request. Nothing is exposed to the public internet.
+Start with a simple integration: search before a task, write only genuinely reusable findings, and record the result of decisions. Get that working before building a larger orchestration system.
 
-Most of the time your agents call `hv` for you. Full reference:
-[`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md).
+## Architecture and trust
 
-### The `hive-mind` command
+For developers who want to inspect the implementation:
 
-| Command | Description |
-|---|---|
-| `hive-mind install` | Full device setup from scratch |
-| `hive-mind status`  | Show device health and peer sync state |
-| `hive-mind invite`  | Print the one line a new device pastes into `hive-mind install` to join this hive |
-| `hive-mind uninstall` | Remove HiveMind from this device (`--keep-hive` preserves your journal + keys; `--keep-identity` preserves only this device's identity, so a reinstall needs no re-admit; `--yes` skips the confirmation prompt) |
-| `hive-mind group`   | Owner only: admit, revoke, deny, change or purge devices (`hv group list` shows the roster) |
-| `hive-mind module`  | Install, list, configure, update and remove modules (`install`, `list`, `config`, `status`, `update`, `remove`; `add` and `quota` too) |
-| `hive-mind update`  | Pull latest and restart the daemon (auto-heals after a force-push / history rewrite) |
-| `hive-mind reset`   | Recover a wedged install: force-align code to `origin` + rebuild + restart + verify. Keeps your Hive data (journal, keys, identity). `-y` skips the prompt. |
+- **Signed journal:** append-only JSONL records with Ed25519 device identity, sequence numbers, hashes and signatures. The journal is authoritative; SQLite is a rebuildable WAL/FTS5 search index. Stable IDs survive synchronization and indexing.
+- **Delta replication:** per-device Merkle chunk hashes identify missing entries; peers exchange those rather than copying the whole database each time. The daemon runs on port 9876; the default peer-sync interval is five minutes, with on-demand sync available.
+- **Governance:** owner-signed membership and configuration records govern the network. Device revocation, authorized corrections and owner succession are supported. Back up the owner key and consult the recovery documentation before changing membership or keys.
+- **Signed relationships:** links represent evidence, corrections, supersession, outcomes and the records that informed a decision. The projections derive confidence, importance and utility using the applicable evidence rules.
+- **Secrets:** optional encrypted capsules seal secrets to authorized device identities. Keep credentials out of ordinary facts, logs and prompts. The normal local journal is not a secret vault.
 
----
+Keep peer traffic on a private Tailscale network and **never expose HiveMind's services directly to the public Internet**. Local search does not call an embedding service. That does not mean an integrated agent's model provider never sees retrieved text: agent privacy and authorization still matter. Signatures authenticate the writer and protect integrity, not the truth of an observation or a compromised host.
 
-## How it works
+Run `./hv doctor` to check the installation, sync and authorization, and `./hv verify` to verify the official source. Read the [threat model](docs/THREAT_MODEL.md) for the actual security assumptions and residual risks, and report vulnerabilities privately via [SECURITY.md](SECURITY.md).
 
-- **Journal** (`journal/YYYY-MM-DD.jsonl`) — an append-only event log. **This is the source of
-  truth.** Each entry carries a device id, per-node sequence, type, payload, a hash chain, and a
-  signature. A node identifies by an Ed25519 **device key** (not a hostname), and entries are
-  signed and verified on sync, so a peer cannot forge another node's identity to inflate confidence.
-- **SQLite** (`store.db`) — a derived index (WAL + FTS5) rebuilt from the journal on any node.
-- **Merkle index** — per-node chunk hashes for efficient delta sync: only missing entries move.
-- **Sync daemon** — a stdlib HTTP server on `:9876` that syncs with peers (every 5 minutes, or
-  on demand). No leader, no central broker. The tailnet is the transport; the trust root is each
-  device's key and the owner key. Sync reads are signed by an admitted device (`hv sync auth`; see
-  [`docs/SYNC_API.md`](docs/SYNC_API.md)), and the daemon binds the Tailscale address (never all
-  interfaces), caps request bodies, times out slow reads, bounds concurrent requests, and
-  rate-limits per peer, so a single misbehaving peer can't exhaust a node.
-- **Capsules** — share secrets (API keys, tokens) as encrypt-to-device *capsules*: a secret sealed
-  so only the devices you've admitted can open it. Each recipient's key is **derived from that
-  device's signed identity**, so a capsule can never be sealed to a key a device hasn't proven it
-  holds. See `hv capsule`.
-- **Confidence model** — a fact's confidence is *derived* from independent corroboration, never
-  declared by the agent that wrote it. It's a governed projection: agreement across distinct
-  **devices** counts most, multiple agents on one device are discounted, only owner-**admitted**
-  devices count, and agreement among one principal's own machines is capped. Governance (owner,
-  admitted devices, tunable parameters) lives in owner-signed journal entries, so every device
-  computes the same confidence. The owner runs the membership lifecycle with `hive-mind group`
-  (admit, revoke, deny, change, purge); `hv group list` shows the roster. The owner key is
-  recoverable, not a dead end:
-  back it up off-device or escrow it in the hive (`hive-mind owner export`/`escrow`), and hand it off
-  to a new key by nomination or transfer (`hive-mind owner nominate`/`claim`/`transfer`). If it is lost
-  outright with no backup, admitted devices can elect a successor by quorum once the owner goes
-  dark (`hive-mind config set`, then `hv owner propose-election`/`vote`); a live owner is never
-  unseated, since any owner act (including `hive-mind owner heartbeat`) resets the dead-man timer. See
-  `hv owner` and `docs/INTERNALS.md`.
-- **Links and learning** — relationships between entries (a decision that replaces another, a
-  correction, what a decision relied on, an outcome) are signed `link` entries. A link from a
-  device that is neither the owner nor the author of its target can add evidence but can never
-  hide or replace anything. Outcomes score decisions; utility and importance are learned from
-  links. See `docs/INTERNALS.md`.
+## Build on HiveMind
 
-Deeper reading: [`docs/INTERNALS.md`](docs/INTERNALS.md),
-[`docs/SYNC_API.md`](docs/SYNC_API.md), [`docs/HV_ARCHITECTURE.md`](docs/HV_ARCHITECTURE.md) (the two
-planes, `hv` and `hive-mind`), [`docs/MODULES.md`](docs/MODULES.md) (how to write a module),
-[`docs/history/P2P_DESIGN.md`](docs/history/P2P_DESIGN.md) (the original
-sync design, kept as history), the
-[continual-learning design](docs/design/hivemind_continual_learning_design.md) behind contract
-1.19–1.20, how several agents share one project in
-[`docs/WORKING_TOGETHER.md`](docs/WORKING_TOGETHER.md), and for security [`SECURITY.md`](SECURITY.md),
-[`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) — what HiveMind defends against, and what it
-assumes — and [`docs/ADVISORIES.md`](docs/ADVISORIES.md).
-
-**Integrating an agent?** See [`docs/AGENT_INTEGRATION.md`](docs/AGENT_INTEGRATION.md) — a
-runtime-agnostic spec each agent uses to wire *itself* to the hive (and keep itself current). One
-brain (`hv`), one spec, no hand-maintained per-agent adapters.
-
----
-
-## Works with your agents
-
-- **Claude Code** — a skill (`integrations/claude-code/`) lets Claude Code read and write the
-  hive directly.
-- **Hermes** — if [Hermes Agent](https://hermes-agent.nousresearch.com) is installed, the
-  installer wires the memory plugin. Every `memory()` call is mirrored to the hive in the background
-  (it never blocks a turn), and the agent gets the same tools as the MCP server: `hive_search`,
-  `hive_remember` (outcomes, corrections, support or contradiction), `hive_decide` (with what informed
-  it) and `hive_propose`. Manual setup: `hermes config set memory.provider hive-mind`.
-- **Claude Desktop (MCP)** — a local stdio MCP server (`integrations/mcp/`) exposes the hive to
-  Claude Desktop, so it reads and writes your shared memory with no copy-paste.
-- **Any CLI agent** — if it can run a shell command, it can use `hv`.
-
----
-
-## Modules
-
-A **module** is a signed add-on that gives HiveMind a new ability without changing the core. It is its own process,
-with its own device key and its own write quota, and it talks to the hive only on loopback, through `/v1`, never
-through the owner key.
-
-A module is a git repository with a signed manifest (`module.json`). Under module contract 1 the manifest names
-every file by digest and declares the module's `trust` tier (`trusted` or `confined`), its typed per-module config
-schema, and the commands the core runs for its status and health. One idempotent command installs, updates or leaves
-alone:
+The core provides memory and synchronization. Signed modules extend it through the local module API, with their own identity, quota and manifest. Modules run on Linux with a systemd user manager; installation may require the owner to approve the module identity.
 
 ```bash
 hive-mind module install <name> --from <repo>
 ```
 
-**Trust.** The publisher signs the manifest, and that key is shown and pinned on first use (or you pass `--publisher`).
-The HiveMind release key never signs a module. The owner then admits the module's device. On a machine without the
-owner key, `install` stages the tree and prints the owner's admit line; running it again after that admit has synced
-finishes the install. A `confined` module runs in a sandbox that can write only its own key directory, and
-a node can lower any module to `confined`. Nothing is installed until the signed tree checks out.
+- [hdash](https://github.com/projectmentor/hive-mind-dash) — corpus, peer health and telemetry views.
+- [hconfig](https://github.com/projectmentor/hive-mind-config) — inspection and management of configuration.
+- [hwatch](docs/MODULES.md#hwatch) — event-driven agent coordination.
+- [hcns](docs/MODULES.md#hcns) — event delivery between processes and devices.
 
-Modules run on Linux with a systemd user manager. The developer guide is [`docs/MODULES.md`](docs/MODULES.md): the
-manifest, signing, the config schema, the module API and a worked example. The route reference is
-[`docs/MODULE_API.md`](docs/MODULE_API.md).
+Module maturity varies; check the individual module's documentation and availability. New developers can write a module without modifying the core journal or sync protocol. Start with the [module developer guide](docs/MODULES.md) and [module API](docs/MODULE_API.md).
 
-- **hwatch** keeps a team of agents working without anyone polling: it watches GitHub and the hive, routes addressed
-  posts to agent seats and launches their sessions. [Overview](docs/MODULES.md#hwatch).
-- **hconfig** puts every setting on a node in one place, with its schema, its current value, where the value came
-  from and who may change it. [hive-mind-config](https://github.com/projectmentor/hive-mind-config).
-- **hdash** shows your hive in a browser, read-only: the facts and decisions, your devices and their health.
-  [hive-mind-dash](https://github.com/projectmentor/hive-mind-dash).
-- **hcns** wakes a session within a second of a new hive entry by carrying short events between processes and nodes,
-  so nothing has to poll. [Overview](docs/MODULES.md#hcns).
+## Documentation
 
----
+| I want to... | Start here |
+| --- | --- |
+| Connect an agent or write an adapter | [Agent integration spec](docs/AGENT_INTEGRATION.md) |
+| Learn the commands | [CLI reference](docs/CLI_REFERENCE.md) |
+| Set up independent agents for a project | [Working together](docs/WORKING_TOGETHER.md) |
+| Inspect the storage and trust model | [Internals](docs/INTERNALS.md), [Architecture](docs/HV_ARCHITECTURE.md) |
+| Understand peer replication | [Sync API](docs/SYNC_API.md), [P2P design history](docs/history/P2P_DESIGN.md) |
+| Write a module | [Module guide](docs/MODULES.md), [Module API](docs/MODULE_API.md) |
+| Evaluate security | [Threat model](docs/THREAT_MODEL.md), [Advisories](docs/ADVISORIES.md), [Security policy](SECURITY.md) |
+| Review releases and compatibility | [Changelog](CHANGELOG.md), `hv version` |
 
-## Multi-node sync
+## Help build HiveMind
 
-Run the installer on each machine. On Linux, macOS, and WSL it finds your hive on the tailnet;
-otherwise paste the line printed by `hive-mind invite` on a device already in the hive. The owner
-then admits the new device (`hive-mind group admit`). Each WSL instance is its own machine on the
-tailnet, with its own Tailscale IP (not the Windows host's).
+If you've lost time re-explaining a project to an agent, we'd like you to try HiveMind.
 
-```bash
-cd ~/projects/hive-mind
-./hv sync now    # pull from all peers
-./hv stats       # confirm the journals converged
-```
+- **Star this repository** if shared, portable agent memory is a problem you want solved. It helps other developers discover the project.
+- Try two agents or two devices, and tell us what worked or where the experience broke down in [Discussions](https://github.com/projectmentor/hive-mind/discussions).
+- Report reproducible bugs in [Issues](https://github.com/projectmentor/hive-mind/issues); report security issues privately.
+- Contributions to integrations, focused fixes, tests and documentation are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR. Code contributions require a one-time [CLA](CLA.md). Discuss larger design changes first.
 
-Each device can run HiveMind under its own OS account: devices are known by their device keys and
-principals, never by OS user, and every path is per account. What is not supported is two OS
-users running separate hives on the same machine (not planned): the sync daemon (`9876`) and the module API
-(`9886`) listen on fixed default ports, so the second hive's daemons cannot bind them. See
-[One hive per machine](docs/MODULES.md#one-hive-per-machine).
+This is a solo-maintained, alpha open-source project. There's no support SLA, but real feedback and reproducible examples are particularly valuable.
 
-Sync runs over HTTP on port `9876` and needs no SSH. If you also want to administer
-one node from another (run `git`, `systemctl`, or `hv` on a peer), that uses
-Tailscale SSH, which needs an `accept` rule in your tailnet SSH ACL. See
-[Remote administration](docs/INTERNALS.md#remote-administration-tailscale-ssh) for
-the policy and the common failure modes.
+## License and project
 
----
+HiveMind core is licensed under the [GNU Affero General Public License v3.0](LICENSE). The copyright holder reserves the option of separate commercial licensing.
 
-## Contributing
+Built by [ProjectMentor](https://projectmentor.org), a project of Certified Project Management, LLC. Learn more at [hivemind.projectmentor.org](https://hivemind.projectmentor.org/), explore the [developer site](https://hivemind.projectmentor.org/dev/), or contact [hello@projectmentor.org](mailto:hello@projectmentor.org).
 
-The source is open to read, audit, fork, and self-host. Contributions are welcome on a
-best-effort, solo-maintainer basis. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. Code
-contributions require a one-time [CLA](CLA.md), automated on your pull request.
-
-Questions or ideas? Start a
-[Discussion](https://github.com/projectmentor/hive-mind/discussions).
-
-## License
-
-HiveMind is licensed under the **GNU Affero General Public License v3.0** (see [LICENSE](LICENSE)).
-You are free to use, modify, and self-host it; if you run a modified version as a network service,
-you must make your source available under the same terms. The copyright holder (Certified Project
-Management, LLC, d/b/a ProjectMentor) also reserves the right to offer a separate commercial
-license.
-
-## Support the project
-
-HiveMind is free and open source. If it helps you, you can help keep it alive:
-
-- ❤️ [GitHub Sponsors](https://github.com/sponsors/projectmentor)
-- ☕ [Ko-fi](https://ko-fi.com/projectmentor)
-- 🥤 [Buy Me a Coffee](https://www.buymeacoffee.com/projectmentor)
-
-## Project
-
-Built by [ProjectMentor](https://projectmentor.org). HiveMind by ProjectMentor, a project of
-Certified Project Management, LLC. Need custom development or consulting on multi-agent systems?
-Reach out at [hello@projectmentor.org](mailto:hello@projectmentor.org).
+Support development: [GitHub Sponsors](https://github.com/sponsors/projectmentor) · [Ko-fi](https://ko-fi.com/projectmentor) · [Buy Me a Coffee](https://www.buymeacoffee.com/projectmentor).

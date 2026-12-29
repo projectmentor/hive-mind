@@ -100,7 +100,7 @@ Mem0 and the stock MCP memory server give applications ways to retain and retrie
 
 <p align="center">
   <a href="https://hivemind.projectmentor.org/dev/#dashboard">
-    <img src="https://hivemind.projectmentor.org/assets/dashboard/01-overview.png"
+    <img src="docs/assets/01-overview.png"
          alt="HiveMind dashboard: corpus overview, devices, and decisions" width="850">
   </a>
 </p>

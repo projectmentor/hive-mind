@@ -60,6 +60,14 @@ These are illustrative workflows, not automated trading, property-management or 
   <img src="docs/assets/hivemind-animation.gif" alt="Five agents, each with its own local memory, sync over Tailscale until every node sees the same facts" width="850">
 </p>
 
+### Token efficiency: PRs merged per 100M tokens
+
+![Historical development velocity and number of machines active or online, September 23 to October 17, 2026](docs/assets/development-velocity.png)
+
+Token counts cover one machine; work done on the others isn't included. The plotted observations end October 17, before the reported October 18 anomaly; the dashed trend is from the full source period.
+
+### Shared memory in practice
+
 Every integrated agent works against its local hive. HiveMind synchronizes records between connected peers; an offline device can continue reading and writing its local memory and catch up later. A fresh session doesn't need to replay all the previous conversations.
 
 | Capability | Why it matters |

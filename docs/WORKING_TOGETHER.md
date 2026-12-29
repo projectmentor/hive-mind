@@ -1,176 +1,106 @@
-# Best practices: several agents, one project
+# Working together: a practical multi-agent development workflow
 
-You can ask more than one AI agent to work on the same software project.
-This page is how we do that on HiveMind.
-You can copy it.
+A good developer already separates implementation from review. AI agents make that separation easier: you can have one agent investigate and plan, another implement, and a third challenge the work independently. HiveMind gives them a shared record of what they learn between tasks and sessions.
 
-You do not need to know how to code.
-You do not need to be a GitHub expert.
-GitHub is a website that stores a project and the notes people write about it.
+This is the basic workflow we use on the HiveMind project. Adapt it to your team, repository and risk level rather than treating it as the only way to organize work.
 
-An agent is an AI you talk to in a chat box.
-You type what you want in normal sentences.
-The agent does the work on your device.
+## Set up the team
 
-## Give each agent one job
+Start with one checkout of your project and three independent agent sessions. Use separate worktrees or branches for work that can overlap. Install HiveMind locally using the [README](../README.md#get-started), run `hv doctor` and make sure each agent can use `hv search` or the [integration contract](AGENT_INTEGRATION.md).
 
-One agent should not plan the work, build it, and then say it is good.
-That agent would be grading their own homework.
-Mistakes get missed.
+If you have another machine, [join it to the same hive](../README.md#connect-another-device). Distinct admitted devices provide stronger evidence of independent corroboration than separate chats on the same host. Use different models where useful, but keep responsibilities clear regardless of the model.
 
-Split the jobs.
+| Role | Responsibility |
+| --- | --- |
+| Owner | Defines the goal, constraints and authorization. Makes the final decision on significant design and security changes. |
+| Planner | Investigates the problem and proposes a scoped design, invariants, acceptance tests and risks. Does not implement the change being reviewed. |
+| Implementer | Builds the agreed change in a focused branch, adds tests and documents what changed. |
+| Reviewer / verifier | Challenges the plan and independently inspects and tests the implementation. Identifies blocking problems by concrete evidence; does not edit the work under review. |
 
-**You are the owner.**
-You say what you want.
-You say yes or no on big changes.
-You do not have to write the code.
+Use two independent checkers for higher-risk changes if resources permit. The important thing is that the agent that wrote the change isn't its only reviewer.
 
-**The planner writes the plan.**
-The plan comes before any building.
-On our project this agent is named Fable.
+## Establish a shared working agreement
 
-**The builder builds.**
-The builder follows the plan after it is agreed.
-On our project this agent is named Opus.
+Give every agent the project scope, the repository, its role and the [agent integration spec](AGENT_INTEGRATION.md). The following prompts can be adapted to your own agents:
 
-**The checker checks.**
-The checker reads the plan.
-The checker reads the finished work.
-The checker does not build.
-On our project this agent is named Grok.
+**Planner**
 
-You can use other agents.
-Keep the split.
-The builder does not grade their own work.
-The checker does not build.
+> Search the hive for relevant decisions, constraints and prior failures before designing the change. Write a concise plan with scope, non-goals, assumptions and acceptance tests. Ask for owner approval before changing a contract, security boundary, signing mechanism or replication behavior. Respond to substantive review findings; don't implement the plan yourself.
 
-## What to set up
+**Implementer**
 
-You need four things.
+> Work from the agreed plan. Search the hive for prior discoveries on this subject. Make a focused change on a branch, add tests and report the exact commit and results. Record reusable discoveries in the hive with evidence. Do not merge your own work before the applicable review and CI gates.
 
-1. A device.
-2. Three chats. One chat for each agent.
-3. One project folder that all three can open.
-4. A shared hive. HiveMind runs it. When one agent learns a fact, the others can read it later. They do not start from a blank page each time.
+**Reviewer**
 
-A terminal is a window where someone types commands to the device.
-You do not have to open one.
+> Independently read the plan and then review the exact implementation commit. Check it against the acceptance tests and invariants. Reproduce important behavioral or security claims rather than trusting the implementation summary. Name the concrete blocking issue and the test or evidence that demonstrates it; distinguish blockers from suggestions. Do not implement the fix yourself.
 
-Tell the builder this:
+**All agents**
 
-> Install HiveMind on this device. Then tell me if the health check passed.
+> Search before writing. Save concise, reusable observations rather than transcript dumps. Identify the source of every observation and distinguish firsthand evidence from ideas and inferences. Never repeat a claim just to increase confidence. Record decisions and their rationale, and later link outcomes. Keep private information, credentials and sensitive production data out of public project records; use the appropriate authorized storage and avoid secrets in ordinary hive entries.
 
-The builder uses the terminal.
-You read the answer.
+## Move a task from problem to merge
 
-If the health check passed, the hive is on.
-Ask the builder to open the dashboard in your web browser.
-The dashboard is a set of pages on your own device.
-You can look at the hive there.
-Those pages do not change it.
+1. **Define the outcome.** The owner or issue author describes what needs to change and why.
+2. **Research and plan.** The planner searches the hive and current repository. The plan states the expected behavior, scope, what must stay unchanged and how the work will be tested.
+3. **Challenge the plan.** The reviewer checks assumptions and identifies required changes. Resolve concrete blockers before implementation.
+4. **Implement.** The implementer works on a branch or worktree, keeps changes narrow, runs appropriate tests, and opens a PR with the implementation summary and evidence.
+5. **Verify the current head.** The reviewer compares the actual change against the agreed plan and exercises the behavior. A review verdict belongs to an exact commit, not an earlier version of the branch.
+6. **Resolve findings.** The implementer fixes blockers and posts a new head. The relevant reviewer rechecks the changed behavior. Defer unrelated improvements rather than expanding the scope.
+7. **Merge on the applicable gates.** For HiveMind contributions, follow [CONTRIBUTING.md](../CONTRIBUTING.md), including CI and the maintainer's approval requirements. Documentation-only changes need green applicable CI; do not unnecessarily block them on behavioral review.
+8. **Record the durable result.** The PR is the implementation and review history. The hive retains the specific finding, approved decision or outcome another agent will need in future work.
 
-One device is enough to start.
-A second device is better when you have one.
-Ask the builder to install HiveMind there too, and to connect the two hives.
-Agreement from two devices counts for more than two chats on one device.
+If another PR changes overlapping files, bring the branch up to date with the repository's merge workflow, preserve both changes, and recheck the new head. Read current CI and contribution rules rather than assuming stale status or old review clearance still applies.
 
-If you want the notes where other people can see them, you need a free account on GitHub.
-You do not have to learn the site.
-Tell the builder:
+### A small example
 
-> Put this project on GitHub. Send me the web address.
+Suppose a team finds a payment integration fails when its client exceeds the provider's documented rate limit.
 
-You open that address in a browser when you want to read the notes.
+The research agent records an observation:
 
-## Tell them the rules on day one
+```bash
+hv remember "Payments API responds 429 above 100 requests per second" --tags payments,api
+hv search "payments"
+```
 
-Paste this to the planner:
+A reviewer on another device tests that limit independently and records the observed result using `hv remember --supports <fact-id>` (or `--contradicts <fact-id>` if the evidence differs). The planner records a decision and its rationale. Replace the placeholder with the actual stable ID reported by `hv search`:
 
-> You are the planner. You write the plan in plain words. You do not build. You change the plan only when the checker disagrees, or when the checker finds something that must change. I am the owner. Ask me before you change the hive's rules, how notes are signed, how devices share the hive, or the security promises.
+```bash
+hv decide "Add a client-side rate limiter" \
+  --rationale "Respect the provider's rate limit" \
+  --informed <fact-id> --tags payments
+```
 
-Paste this to the builder:
+After the PR ships, link the observed result to the decision using `hv remember --outcome-of <decision-id> --polarity 1` if successful. If it failed, record the failure instead. A future agent can see what was attempted, the evidence for it and what actually happened.
 
-> You are the builder. You build only after the planner and the checker agree that nothing must change. You do not grade your own work. When you finish, say what you changed. I am the owner. Ask me before you change the hive's rules, how notes are signed, how devices share the hive, or the security promises.
+These are illustrative commands. See the [CLI reference](CLI_REFERENCE.md) for the exact flags, stable IDs and evidence semantics, and avoid confusing confidence in facts with the outcome score of decisions.
 
-Paste this to the checker:
+## Know what belongs where
 
-> You are the checker. You read the plan once. You read the finished work. You do not build. You list what must change. If you find a new problem later, write it down. Write the word "blocks" only when that problem must stop the work. I am the owner. Ask me before you change the hive's rules, how notes are signed, how devices share the hive, or the security promises.
+| GitHub or your project tracker | HiveMind |
+| --- | --- |
+| Issue, scoped plan, implementation diff and acceptance criteria | Reusable facts, current decisions and rationale |
+| CI results, review transcript and exact commit reviewed | Important discoveries made while testing or investigating |
+| PR merge and release history | Outcomes linked to the decisions and knowledge that informed them |
 
-Paste this to all three:
+Don't replicate the entire tracker or every test log into memory. A verified failure mode or a lesson learned from a test is useful; a generic "CI passed" message usually is not. Link to an appropriate source where possible. Keep private project notes private.
 
-> Before you save a note in the hive, search it. Do not save the same fact twice. Do not save a guess as a fact. A guess stays a guess. Sign each note with your own name. Write the public notes on the project website so I can read them. Do not put passwords, private addresses, or long test logs in the hive.
+## Deploy and verify
 
-## How a piece of work moves
+A checkout update alone may not restart a running synchronization daemon. For installed devices, use the documented update procedure:
 
-Use this order every time.
+```bash
+hive-mind update
+hv doctor
+hv stats
+```
 
-1. You say what you want, in normal sentences.
-2. The planner writes a plan. The plan says what will change. It also says what will stay the same.
-3. The checker reads that plan one time. The checker lists what must change.
-4. The planner replies only if they disagree, or if there is a new must-change.
-5. When nothing must change, the builder builds.
-6. The project runs its tests. A test is a small check that runs by itself. The main copy is the copy everyone treats as the real project. The main copy does not update until the required tests pass. On our project the required tests run on Ubuntu. Ubuntu is a kind of operating system, like Windows or Mac. A Mac test can run too. It does not have to pass.
-7. The checker reads the finished work. The checker compares it to the plan.
-8. If the checker finds a gap, the builder fixes that gap. The checker who found it looks again. Another checker looks again only if they had said the broken version was fine.
-9. A new problem is written on the original note. It stops the work only when a checker writes the word "blocks".
-10. When no must-change is left, and the required tests pass, the builder updates the main copy.
+When an update includes an owner-signed migration, follow the release notes and update the owner device first. For example, the 3.0 migration required the owner to re-sign some old forget records. Other devices may need to retry after the owner's update and sync. Keep the journal and keys backed up as described in the [internals](INTERNALS.md).
 
-If a change is only tests, one checker says so.
-The required tests still have to pass.
+For your own projects, establish explicit rollout checks and get independent confirmation of deployment where the risk warrants it.
 
-Sometimes two changes both edit the list of what changed.
-The one that finishes second must start from the latest main list.
-Then the two lists do not erase each other.
+## Keep the owner in control
 
-## After the main copy updates
+No number of agreeing agents replaces the owner's approval to change the contract, signing, sync behavior or security guarantees. The hive provides a common record of evidence; it doesn't make operational or business decisions for you. Review the [threat model](THREAT_MODEL.md) and keep services on authorized private networks.
 
-Downloading the new files is not the last step.
-The HiveMind program keeps running the old copy until someone restarts it.
-
-Update the device that holds the owner key first.
-The update to 3.0 re-signs some old forgets, and only that device can sign them.
-If you update another device first, the update may stop and tell you so. Nothing is lost: run it again after the owner device has updated and synced.
-
-Ask the checker to update the device they use.
-Ask the builder to update the other device, if you have one.
-Each of them should tell you the health check passed.
-
-## What you must say yes to
-
-You do not have to approve every small fix.
-
-You do say yes before anyone builds a change to any of these:
-
-- The hive's rule set. Today that set is number 4.2.
-- How notes are signed.
-- How the devices share the hive.
-- The written security promises.
-
-Two checkers agreeing does not replace your yes on those four.
-
-## Where the notes go
-
-Use both places.
-
-The hive is for facts the agents must remember next time.
-Each agent searches it at the start of work.
-
-The project website is for notes you should see.
-The plan goes there.
-The check goes there.
-The "this is done" message goes there.
-
-A test passed, or a test failed, stays on the project website.
-It does not go in the hive.
-A real bug does go in the hive, as its own short fact.
-
-## If you are stuck
-
-Say which step you are on.
-Say what you wanted.
-Paste what the agent last said.
-Ask the checker if the plan is ready for the builder.
-
-The other pages in this folder are for agents who build.
-You can skip them.
-Start here.
+If you're stuck, identify the current step, the desired result, the exact commit or relevant record, and the latest blocker. Ask the appropriate agent to investigate it against the actual source, then carry the reusable finding forward. That is how the team learns without needing the owner to repeat the same explanation every session.

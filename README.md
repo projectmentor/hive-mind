@@ -57,12 +57,12 @@ These are illustrative workflows, not automated trading, property-management or 
 ## How it works
 
 <p align="center">
-  <img src="docs/assets/hivemind-animation.gif" alt="Five agents, each with its own local memory, sync over Tailscale until every node sees the same facts" width="850">
+  <img src="https://hivemind.projectmentor.org/assets/readme/hivemind-animation.gif" alt="Five agents, each with its own local memory, sync over Tailscale until every node sees the same facts" width="850">
 </p>
 
 ### Token efficiency: PRs merged per 100M tokens
 
-![Historical development velocity and number of machines active or online, September 23 to October 17, 2026](docs/assets/development-velocity.png)
+![Historical development velocity and number of machines active or online, September 23 to October 17, 2026](https://hivemind.projectmentor.org/assets/readme/development-velocity.png)
 
 Token counts cover one machine; work done on the others isn't included. The plotted observations end October 17, before the reported October 18 anomaly; the dashed trend is from the full source period.
 
@@ -108,7 +108,7 @@ Mem0 and the stock MCP memory server give applications ways to retain and retrie
 
 <p align="center">
   <a href="https://hivemind.projectmentor.org/dev/#dashboard">
-    <img src="docs/assets/01-overview.png"
+    <img src="https://hivemind.projectmentor.org/assets/readme/01-overview.png"
          alt="HiveMind dashboard: corpus overview, devices, and decisions" width="850">
   </a>
 </p>

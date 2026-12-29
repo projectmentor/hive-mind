@@ -1,5 +1,5 @@
 {
-  "digest": "32d8e831721c3e33263d890a8a10dbf71c4d6862dc22007f09838967ab7e6903",
+  "digest": "c40f7708a60588308ec1c03eee95340af86d07fec4053961495f39b0390ad8a4",
   "files": {
     ".github/FUNDING.yml": "ca6c63d7539bb7d2f809b5068781c78de97c028a44c5ae252b11bc1695caf85d",
     ".github/ISSUE_TEMPLATE/bug_report.yml": "22df51b1e51c25f50726392c79811116b88c40370843ff2d4a3e76b643f1cb68",
@@ -17,7 +17,7 @@
     "CHANGELOG.md": "a13864bb3ae6171be1fc5da1b6f392c6f0e9f5e3f5ea3bb1aa7ffb6548556077",
     "CLA.md": "78a00158ab3090dbb1a4de6ed03b150f22b5a0e99bcbba139a6244728780cc7b",
     "CONTRIBUTING.md": "4497a6cad02f179eaecdebb55cf22f2ca578af0d7cbd9445ff6b05aafda8f2d4",
-    "README.md": "e0cb79856b75de260fda6b1d97d1493df73f5bd4c4cf5b20f731ce879a952873",
+    "README.md": "5e8556861052f0e49888446b5f5661ed4014b4d9e73ba8582b20c98c93ae89c2",
     "SECURITY.md": "96637414ee287d816e96b2184959350ed3f6cda4b2dd79ccded8e477569b585d",
     "advisories.json": "e1f7246819257c9cdcb8118aaee972ed89f22fb056d67230320d5ea7fdce6703",
     "approvers.py": "18b91c5d5f5b6965a7576735b566c09f8f4460cada38749c54be8d611237c215",
@@ -49,7 +49,7 @@
     "docs/NAMESPACES.md": "9bf01e1a565d4158f340be9f3c1f4ebc55583708546dbc29f18f1353f20ecdeb",
     "docs/SYNC_API.md": "c7cd6c1b94854ca9f260cad9d2b0ac80e0a9fb28a7875f3ffa3605e4944356ab",
     "docs/THREAT_MODEL.md": "c9baab95d257141c2cb833c5ecb0f37289b8299235ff03cd2b5e102bd81f6b2c",
-    "docs/WORKING_TOGETHER.md": "1e95751dfd727a8aa505e56e2903d9d109c3c20895e6dfaaa096120de70d05c7",
+    "docs/WORKING_TOGETHER.md": "2886711fc68814dfd798d6a91b0b9c08a1e0c9d1cf6d4f05f8435625fc64f0d6",
     "docs/design/hivemind_continual_learning_design.md": "95dd0438ab71ab0f0bf85ca67e102e7b3cc28074ff9ce9a187ded9f5595828f5",
     "docs/history/P2P_DESIGN.md": "91b34fee3d1c55a1759b4d256c1c805afb5e084e874932bb133c2487825de1dd",
     "docs/ui_block.schema.json": "8ac4b946ee91384bd51fcb48b9b2c9a3d85e720d01cd7506b5bb0cf0d9a73839",
@@ -328,6 +328,6 @@
     "vocabulary.py": "3a6977fc89573561e6248748db90379acc810ff183556e220ce6bf1b2c0d0d3b",
     "x25519.py": "ec1967595a2306cde860afe4dffab40a3f833d089de6caf5c9c080df8fd45726"
   },
-  "sequence": 722,
+  "sequence": 728,
   "version": "4.2"
 }

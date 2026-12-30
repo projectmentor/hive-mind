@@ -48,9 +48,9 @@ See what your agents can do together:
 
 | Workflow | What the agents can do together |
 | --- | --- |
-| **Investment research desk** | A news agent records a company's revised forecast. An earnings specialist checks the actual report on another device. A portfolio agent can use both findings, including their provenance, instead of trusting a single summary. |
-| **Property management, offline** | A phone records a report of a leaking water heater while offline. A bookkeeping agent elsewhere finds the warranty. When the phone reconnects, both observations are available to the next agent, which can recommend checking warranty coverage before paying for a repair. |
-| **Real estate market analysis** | A research agent records comparable sales, a pricing specialist records a recommendation and its rationale, and a presentation agent retrieves the same evidence. The eventual sale can be linked to the original pricing decision so later work benefits from the result. |
+| **Investment research desk**<br>[Watch demo (1:17)](https://hivemind.projectmentor.org/assets/readme/portfolio-research-desk.mp4) | A news agent records a company's revised forecast. An earnings specialist checks the actual report on another device. A portfolio agent can use both findings, including their provenance, instead of trusting a single summary. |
+| **Property management, offline**<br>[Watch demo (0:51)](https://hivemind.projectmentor.org/assets/readme/rental-works-offline.mp4) | A phone records a report of a leaking water heater while offline. A bookkeeping agent elsewhere finds the warranty. When the phone reconnects, both observations are available to the next agent, which can recommend checking warranty coverage before paying for a repair. |
+| **Real estate market analysis**<br>[Watch demo (0:55)](https://hivemind.projectmentor.org/assets/readme/real-estate-cma.mp4) | A research agent records comparable sales, a pricing specialist records a recommendation and its rationale, and a presentation agent retrieves the same evidence. The eventual sale can be linked to the original pricing decision so later work benefits from the result. |
 
 These are illustrative workflows, not automated trading, property-management or real-estate products. Your agents still need the appropriate tools, permissions and judgment. HiveMind supplies the shared records and their relationships.
 

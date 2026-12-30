@@ -26,6 +26,7 @@ def mcp_mod(monkeypatch):
         monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
     monkeypatch.setitem(sys.modules, "mcp.server.fastmcp", fastmcp)
     monkeypatch.setenv("HIVE_HOME", str(PROJECT))
+    monkeypatch.setenv("HIVE_MCP_SOURCE", "chatgpt")
     spec = importlib.util.spec_from_file_location("hive_mcp_sep", PROJECT / "integrations" / "mcp" / "hive_mcp.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -74,3 +75,43 @@ def test_a_well_formed_reference_still_passes(mcp_mod):
     mod, seen = mcp_mod
     mod.hive_decide(content="c", informed_by="h:a, 3:7", supersedes="h:b")
     assert seen[-1][seen[-1].index("--informed") + 1:][:2] == ["h:a", "3:7"]
+
+def test_distinct_source_for_writes_and_lifecycle(mcp_mod):
+    mod, seen = mcp_mod
+    mod.hive_remember("fact")
+    mod.hive_decide("decision")
+    mod.hive_propose("idea", channel="introspect")
+    mod.hive_retract("h:abc")
+    mod.hive_entity("link", name="project", fact_id="h:abc")
+    mod.hive_entity("join", name="x-test:project", to="project")
+    for argv in seen:
+        assert argv[argv.index("--source") + 1] == "chatgpt"
+        assert "--owner" not in argv
+    mod.hive_nudge("session-start")
+    assert seen[-1][seen[-1].index("--agent") + 1] == "chatgpt"
+
+
+def test_bounded_recent_decision_search(mcp_mod, monkeypatch):
+    import json
+    mod, seen = mcp_mod
+    monkeypatch.setattr(mod, "_run_hv", lambda args, **k: seen.append(args) or json.dumps([{"kind": "decision", "id": i} for i in range(10)]))
+    rows = mod.hive_search("", kind="decision", sort="recency", limit=5)
+    assert len(rows) == 5
+    assert seen[-1] == ["search", "--format", "json", "--kind", "decision", "--sort", "recency", "--min-confidence", "0.0", "--", ""]
+    with pytest.raises(ValueError):
+        mod.hive_search("")
+    with pytest.raises(ValueError):
+        mod.hive_search("topic", limit=31)
+
+
+def test_decision_chain_and_entity_options(mcp_mod, monkeypatch):
+    mod, seen = mcp_mod
+    monkeypatch.setattr(mod, "_run_hv", lambda args, **k: seen.append(args) or '{"chain": [], "live": "h:abc"}')
+    assert mod.hive_decision_chain("h:abc")["live"] == "h:abc"
+    assert seen[-1] == ["search", "--chain", "h:abc", "--format", "json"]
+    mod.hive_entity("add", name="David", new=True)
+    assert "--new" in seen[-1]
+    mod.hive_entity("show", name="David", no_joins=True)
+    assert "--no-joins" in seen[-1]
+    with pytest.raises(ValueError):
+        mod.hive_entity("--owner")

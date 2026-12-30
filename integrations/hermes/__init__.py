@@ -261,11 +261,10 @@ def _cfg_phrases(cfg: dict[str, str]) -> list[str]:
     return [p.strip().lower() for p in str(cfg.get("HIVE_NUDGE_PHRASES", "")).split(",") if p.strip()]
 
 
-def _hv_search_json(query: str, kind: str = "all") -> list[dict]:
+def _hv_search_json(query: str, kind: str = "all", sort: str = "confidence", min_confidence: float = 0.0) -> list[dict]:
     """Search hive and return parsed JSON results list. `kind`: all | fact | decision | idea."""
-    args = ["search", query, "--format", "json"]
-    if kind and kind != "all":
-        args += ["--kind", kind]
+    args = ["search", "--format", "json", "--kind", kind, "--sort", sort,
+            "--min-confidence", str(min_confidence), "--", query]
     ok, out = _hv(*args)
     if not ok or not out:
         return []
@@ -656,6 +655,8 @@ class HiveMindMemoryProvider(MemoryProvider):
                         "kind": {**s, "enum": ["all", "fact", "decision", "idea"], "default": "all",
                                  "description": "all (facts, decisions, and ideas that have earned confidence), or one kind; "
                                                 "'idea' lists every hypothesis, including those still at 0.0."},
+                        "sort": {**s, "enum": ["confidence", "importance", "utility", "recency"], "default": "confidence"},
+                        "limit": {"type": "integer", "minimum": 1, "maximum": 30, "default": 30},
                     },
                     "required": ["query"],
                 },
@@ -744,6 +745,7 @@ class HiveMindMemoryProvider(MemoryProvider):
                     "properties": {
                         "content": {**s, "description": "The hypothesis."},
                         "tags": {**s, "description": "Comma-separated tags."},
+                        "channel": {**s, "enum": ["sense", "act", "introspect"], "description": "Defaults to introspect."},
                     },
                     "required": ["content"],
                 },
@@ -820,19 +822,25 @@ class HiveMindMemoryProvider(MemoryProvider):
         return argv, None
 
     def _argv_propose(self, args: Dict[str, Any]):
-        return ["propose", str(args["content"]), "--source", self._source_id] + self._tags(args), None
+        argv = ["propose", str(args["content"]), "--source", self._source_id] + self._tags(args)
+        if args.get("channel"):
+            argv += ["--channel", str(args["channel"])]
+        return argv, None
 
     def _tool_search(self, args: Dict[str, Any]) -> str:
         query = args.get("query", "")
-        if not query:
-            return json.dumps({"error": "query is required"})
-        facts = _hv_search_json(query, str(args.get("kind", "all") or "all"))
+        kind = str(args.get("kind", "all") or "all")
+        sort = str(args.get("sort", "confidence") or "confidence")
         try:
-            floor = float(args.get("min_confidence", 0.0) or 0.0)
+            floor = float(args.get("min_confidence", 0.0))
+            limit = int(args.get("limit", 30))
+            if not -1 <= floor <= 1 or not 1 <= limit <= 30:
+                raise ValueError()
         except (TypeError, ValueError):
-            floor = 0.0
-        if floor > 0.0:
-            facts = [f for f in facts if (f.get("confidence") or 0.0) >= floor]
+            return json.dumps({"error": "invalid min_confidence or limit"})
+        if not query.strip() and (kind != "decision" or limit > 10):
+            return json.dumps({"error": "empty query requires kind=decision and limit<=10"})
+        facts = _hv_search_json(query if query.strip() else "", kind, sort, floor)[:limit]
 
         # Track recalled content
         for f in facts:

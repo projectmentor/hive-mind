@@ -140,7 +140,7 @@ def test_two_relationships_are_refused_before_any_hv_call(monkeypatch):
     assert calls == []
 
 
-def test_search_passes_kind_and_filters_min_confidence(monkeypatch):
+def test_search_delegates_kind_and_min_confidence(monkeypatch):
     seen = []
 
     def fake(*a, **k):
@@ -148,8 +148,8 @@ def test_search_passes_kind_and_filters_min_confidence(monkeypatch):
         return True, json.dumps([{"content": "low", "confidence": 0.1}, {"content": "high", "confidence": 0.8}])
     p = _provider(monkeypatch, fake)
     out = json.loads(p.handle_tool_call("hive_search", {"query": "cache", "kind": "idea", "min_confidence": 0.5}))
-    assert seen[-1] == ("search", "cache", "--format", "json", "--kind", "idea")
-    assert [f["content"] for f in out["facts"]] == ["high"]
+    assert seen[-1] == ("search", "--format", "json", "--kind", "idea", "--sort", "confidence", "--min-confidence", "0.5", "--", "cache")
+    assert [f["content"] for f in out["facts"]] == ["low", "high"]
 
 
 def test_decide_env_extends_the_environment(monkeypatch):

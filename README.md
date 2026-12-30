@@ -64,8 +64,6 @@ These are illustrative workflows, not automated trading, property-management or 
 
 ![Historical development velocity and number of machines active or online, September 23 to October 17, 2026](https://hivemind.projectmentor.org/assets/readme/development-velocity.png)
 
-Token counts cover one machine; work done on the others isn't included. The plotted observations end October 17, before the reported October 18 anomaly; the dashed trend is from the full source period.
-
 ### Shared memory in practice
 
 Every integrated agent works against its local hive. HiveMind synchronizes records between connected peers; an offline device can continue reading and writing its local memory and catch up later. A fresh session doesn't need to replay all the previous conversations.

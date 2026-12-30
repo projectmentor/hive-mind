@@ -870,9 +870,9 @@ action to this workflow without reviewing it as a security change.
   cryptographic result is cached, never authorization (admission, revocation, owner-as-of, writer
   policies, link authority). It is bounded and in memory only: persisting it would make `store.db`
   part of the trust base.
-- A bundled crypto module that fails to import is now a hard `doctor` failure (`crypto-modules`),
-  because `_verify_entry` falls through to accepting entries unverified when Ed25519 is absent — that
-  degradation must be loud, not silent. Known-answer self-tests run on every `doctor` pass.
+- A build missing a bundled crypto module (Ed25519, X25519 or ChaCha20-Poly1305) refuses to run. `hv` exits
+  at import, before any command, and so do the `hive-mind` commands and the sync daemon that load it. Without Ed25519,
+  `_verify_entry` would accept entries it cannot check. Known-answer self-tests run on every `doctor` pass.
 
 ## Operational / scaling characteristics
 

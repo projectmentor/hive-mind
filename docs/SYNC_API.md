@@ -370,8 +370,10 @@ top-level fields:
 | `pub`, `sig` | The signer's public key and Ed25519 signature |
 
 On ingest a signed entry is rejected if its `node_id` is not the fingerprint of its `pub` or its
-signature fails. Unsigned entries (pre-migration history) are accepted as-is. Once the hive has an
-owner, content from devices that are not admitted is not accepted.
+signature fails. Entries from before device keys existed can be unsigned. Once the hive has an
+owner, an unsigned entry is accepted only as history: never above the tip of a chain this node holds, and
+on a chain it does not hold only as part of a verified first pull. From then on, content from devices that
+are not admitted is not accepted.
 
 ### Entry types
 

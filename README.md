@@ -181,7 +181,7 @@ Start with a simple integration: search before a task, write only genuinely reus
 
 For developers who want to inspect the implementation:
 
-- **Signed journal:** append-only JSONL records with Ed25519 device identity, sequence numbers, hashes and signatures. The journal is authoritative; SQLite is a rebuildable WAL/FTS5 search index. Stable IDs survive synchronization and indexing.
+- **Signed journal:** append-only JSONL records with Ed25519 device identity, sequence numbers, hashes and signatures. Entries from before device keys existed can be unsigned; once a hive has an owner, sync accepts those only as history, never as new entries on a device's chain. The journal is authoritative; SQLite is a rebuildable WAL/FTS5 search index. Stable IDs survive synchronization and indexing.
 - **Delta replication:** per-device Merkle chunk hashes identify missing entries; peers exchange those rather than copying the whole database each time. The daemon runs on port 9876; the default peer-sync interval is five minutes, with on-demand sync available.
 - **Governance:** owner-signed membership and configuration records govern the network. Device revocation, authorized corrections and owner succession are supported. Back up the owner key and consult the recovery documentation before changing membership or keys.
 - **Signed relationships:** links represent evidence, corrections, supersession, outcomes and the records that informed a decision. The projections derive confidence, importance and utility using the applicable evidence rules.

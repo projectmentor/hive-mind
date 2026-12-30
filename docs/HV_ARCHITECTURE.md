@@ -8,9 +8,9 @@ Since 2.0 (public #136), HiveMind has two commands over one library:
   signed here. It is also the installer front door (`install`, `update`, `reset`, `status`, `invite`,
   `uninstall`).
 
-The split is by **authority**, not by module. `hv` is still one executable Python file (about 9,200
-lines) that holds every command's structure, every flag and the whole projection. What moved out is the
-ability to sign as the owner.
+The split is by **authority**, not by module. `hv` is a short launcher that loads the
+part files in `hivemind/parts/` into one namespace (see [The parts](#the-parts-31)). Together they hold every
+command's structure, every flag and the whole projection. What moved out is the ability to sign as the owner.
 
 ## Why split at all
 
@@ -23,7 +23,7 @@ an explicit act: typing `hive-mind`.
 
 | File | Plane | What it holds |
 |---|---|---|
-| `hv` | both (library) | Every command's structure, the parser (`build_parser`), `dispatch`, the journal, the projection, doctor, sync client code. On the data plane, each owner step is a **placeholder** that refuses. |
+| `hv` and `hivemind/parts/` | both (library) | Every command's structure, the parser (`build_parser`), `dispatch`, the journal, the projection, doctor, sync client code. On the data plane, each owner step is a **placeholder** that refuses. |
 | `hivemind_ctl.py` | control | The `hive-mind` entry point. Loads `hv` as a library, installs the owner steps, routes only control-plane commands, and refuses the rest with the `hv` form to type. |
 | `hivemind_owner.py` | control | Every owner step: reading the seed, producing an `owner_sig`, writing owner-key material, and the commands that exist only to do those things (`owner init`, `group admit`, `config set`, `unforget`, …). |
 | `ownerkey.py` | control | The one module that reads the owner seed and produces a governance signature. It holds no path constants: every caller passes paths in. |

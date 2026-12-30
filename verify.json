@@ -1,5 +1,5 @@
 {
-  "digest": "f54054628b41e664fdf02efdd7457a0c0b04fee556da86fb1b4c4fbe41feaf63",
+  "digest": "c569b4bf5d51d4efd43f8b92041a22ac275b140b952d47f54e2fc1af5833d6fa",
   "files": {
     ".github/FUNDING.yml": "ca6c63d7539bb7d2f809b5068781c78de97c028a44c5ae252b11bc1695caf85d",
     ".github/ISSUE_TEMPLATE/bug_report.yml": "22df51b1e51c25f50726392c79811116b88c40370843ff2d4a3e76b643f1cb68",
@@ -17,7 +17,7 @@
     "CHANGELOG.md": "a13864bb3ae6171be1fc5da1b6f392c6f0e9f5e3f5ea3bb1aa7ffb6548556077",
     "CLA.md": "78a00158ab3090dbb1a4de6ed03b150f22b5a0e99bcbba139a6244728780cc7b",
     "CONTRIBUTING.md": "4497a6cad02f179eaecdebb55cf22f2ca578af0d7cbd9445ff6b05aafda8f2d4",
-    "README.md": "5c654c5125c38054f6efa6d17a785a8e1119c424b57d26290f666d2e9fb18a0b",
+    "README.md": "f63d7cd8a6a743a5810bcf00f90043a59b4d2d5f2d6fd634d9f6edc8be1af06d",
     "SECURITY.md": "96637414ee287d816e96b2184959350ed3f6cda4b2dd79ccded8e477569b585d",
     "advisories.json": "e1f7246819257c9cdcb8118aaee972ed89f22fb056d67230320d5ea7fdce6703",
     "approvers.py": "18b91c5d5f5b6965a7576735b566c09f8f4460cada38749c54be8d611237c215",
@@ -328,6 +328,6 @@
     "vocabulary.py": "3a6977fc89573561e6248748db90379acc810ff183556e220ce6bf1b2c0d0d3b",
     "x25519.py": "ec1967595a2306cde860afe4dffab40a3f833d089de6caf5c9c080df8fd45726"
   },
-  "sequence": 730,
+  "sequence": 732,
   "version": "4.2"
 }
